@@ -37,9 +37,6 @@ jobs:
           - 3.23.8
           - 3.24.4
           - 3.25.0
-        arch:
-          - x86_64
-          - aarch64
     uses: DoumanAsh/douman-ci/.github/workflows/release-container.yaml@master
     secrets:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -51,7 +48,7 @@ jobs:
       container_file: "Dockerfile"
       use_oci: true
       platform: "linux"
-      archs: ${{matrix.arch}}
+      archs: "x86_64 amd64 riscv64 powerpc64"
       upload_container: ${{ github.event_name != 'pull_request' }}
       docker_user: "douman"
       github_user: "doumanash"
@@ -59,9 +56,6 @@ jobs:
       quay_bot_suffix: "nginx-sftp-ci"
       build_args: |
         ALPINE_VERSION=${{ matrix.alpine_version }}
-        ARCH=${{ matrix.arch }}
-      pre_build_script: |
-        sh get-alpine-minirootfs.sh ${{ matrix.alpine_version }} ${{ matrix.arch }} .
       post_build_script: |
         NGINX_VERSION=$(podman run --rm --entrypoint nginx localhost/${{ github.event.repository.name }} -version 2>&1 | cut -d" " -f3 | cut -d"/" -f2)
         echo "- Nginx version: $NGINX_VERSION" >> $GITHUB_STEP_SUMMARY
