@@ -7,7 +7,8 @@ on:
   push:
     paths:
       - '.github/workflows/docker-image.yml'
-      - 'Dockerfile.*'
+      - 'Dockerfile'
+      - 'get-alpine-minirootfs.sh'
       - 'root/**/*'
     branches:
       - master
@@ -17,12 +18,13 @@ on:
       - '**'
     paths:
       - '.github/workflows/docker-image.yml'
-      - 'Dockerfile.*'
+      - 'Dockerfile'
+      - 'get-alpine-minirootfs.sh'
       - 'root/**/*'
 
 jobs:
   container:
-    name: "${{ github.event.repository.name }}:${{matrix.alpine_version}}"
+    name: "${{ github.event.repository.name }}:${{matrix.alpine_version}}(${{matrix.arch}})"
     if: github.event.pull_request.draft == false
     permissions:
       contents: read
@@ -32,8 +34,12 @@ jobs:
       fail-fast: false
       matrix:
         alpine_version:
-          - 3.23
-          - 3.24
+          - 3.23.8
+          - 3.24.4
+          - 3.25.0
+        arch:
+          - x86_64
+          - aarch64
     uses: DoumanAsh/douman-ci/.github/workflows/release-container.yaml@master
     secrets:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -42,12 +48,10 @@ jobs:
     with:
       # Make sure to create repos in all container registries using the same name as the repo
       image_name: ${{ github.event.repository.name }}
-      # Need dhi.io for hardened alpine image
-      dhi_login: true
       container_file: "Dockerfile"
       use_oci: true
       platform: "linux"
-      archs: "amd64 arm64"
+      archs: ${{matrix.arch}}
       upload_container: ${{ github.event_name != 'pull_request' }}
       docker_user: "douman"
       github_user: "doumanash"
@@ -55,16 +59,19 @@ jobs:
       quay_bot_suffix: "nginx-sftp-ci"
       build_args: |
         ALPINE_VERSION=${{ matrix.alpine_version }}
+        ARCH=${{ matrix.arch }}
+      pre_build_script: |
+        sh get-alpine-minirootfs.sh ${{ matrix.alpine_version }} ${{ matrix.arch }} .
       post_build_script: |
-          NGINX_VERSION=$(podman run --rm --entrypoint nginx localhost/${{ github.event.repository.name }} -version 2>&1 | cut -d" " -f3 | cut -d"/" -f2)
-          echo "- Nginx version: $NGINX_VERSION" >> $GITHUB_STEP_SUMMARY
-          VERSION=$(podman run --rm --entrypoint sshd.pam localhost/${{ github.event.repository.name }} -V 2>&1 | cut -d"," -f1 | cut -d"_" -f2)
-          echo "- Openssh version: $VERSION" >> $GITHUB_STEP_SUMMARY
-          ALPINE_VERSION=$(podman run --rm --entrypoint cat localhost/${{ github.event.repository.name }} /etc/os-release | grep VERSION_ID | cut -d"=" -f2 | tr -d '"' | cut -d"." -f 1,2)
-          echo "- Alpine version: $ALPINE_VERSION" >> $GITHUB_STEP_SUMMARY
+        NGINX_VERSION=$(podman run --rm --entrypoint nginx localhost/${{ github.event.repository.name }} -version 2>&1 | cut -d" " -f3 | cut -d"/" -f2)
+        echo "- Nginx version: $NGINX_VERSION" >> $GITHUB_STEP_SUMMARY
+        VERSION=$(podman run --rm --entrypoint sshd.pam localhost/${{ github.event.repository.name }} -V 2>&1 | cut -d"," -f1 | cut -d"_" -f2)
+        echo "- Openssh version: $VERSION" >> $GITHUB_STEP_SUMMARY
+        ALPINE_VERSION=$(podman run --rm --entrypoint cat localhost/${{ github.event.repository.name }} /etc/os-release | grep VERSION_ID | cut -d"=" -f2 | tr -d '"' | cut -d"." -f 1,2)
+        echo "- Alpine version: $ALPINE_VERSION" >> $GITHUB_STEP_SUMMARY
 
-          if [ "$ALPINE_VERSION" = "3.24" ]; then
-              echo "tags=latest $ALPINE_VERSION" >> "$GITHUB_OUTPUT"
-          else
-              echo "tags=$ALPINE_VERSION" >> "$GITHUB_OUTPUT"
-          fi
+        if [ "$ALPINE_VERSION" = "3.24" ]; then
+            echo "tags=latest $ALPINE_VERSION" >> "$GITHUB_OUTPUT"
+        else
+            echo "tags=$ALPINE_VERSION" >> "$GITHUB_OUTPUT"
+        fi

@@ -1,9 +1,16 @@
-ARG ALPINE_VERSION=3.24
-FROM dhi.io/alpine-base:$ALPINE_VERSION-dev
+FROM scratch
+ARG ALPINE_VERSION
+ARG ARCH
+ADD alpine-minirootfs-$ALPINE_VERSION-$ARCH.tar.gz /
 
 ARG S6_OVERLAY_VERSION=3.2.3.2
 
-RUN apk update && \
+RUN set -eux; \
+    apk update && \
+    apk update ;\
+    apk del -r scanelf musl-utils ;\
+    apk upgrade --no-cache -a --prune ;\
+    apk cache --purge clean ;\
     apk add --no-cache nginx openssh-server-pam openssh-sftp-server sudo logrotate && \
     # Generate SSH host keys
     ssh-keygen -A && \
@@ -14,10 +21,10 @@ RUN apk update && \
     # Install s6-overlay
     wget https://github.com/just-containers/s6-overlay/releases/download/v${S6_OVERLAY_VERSION}/s6-overlay-noarch.tar.xz -O /tmp/noarch.tar.xz && \
     tar -C / -Jxpf /tmp/noarch.tar.xz && \
-    apkArch="$(apk --print-arch)"; \
-    case "$apkArch" in \
+    case "$ARCH" in \
         x86_64) OVERLAY_ARCH='x86_64' ;; \
         aarch64) OVERLAY_ARCH='aarch64' ;; \
+        riscv64) OVERLAY_ARCH='riscv64' ;; \
         *) echo >&2 "unsupported architecture: $apkArch"; exit 1 ;; \
     esac; \
     wget https://github.com/just-containers/s6-overlay/releases/download/v${S6_OVERLAY_VERSION}/s6-overlay-${OVERLAY_ARCH}.tar.xz -O /tmp/${OVERLAY_ARCH}.tar.xz && \
