@@ -11,7 +11,8 @@ fi
 VERSION="$1"
 ARCH="${2:-x86_64}"
 case "$ARCH" in \
-    amd64) ARCH='aarch64' ;; \
+    amd64) ARCH='x86_64' ;; \
+    arm64) ARCH='aarch64' ;; \
 esac; \
 
 OUT_DIR="${3:-/tmp}"
