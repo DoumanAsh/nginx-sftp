@@ -64,7 +64,7 @@ jobs:
         ALPINE_VERSION=$(podman run --rm --entrypoint cat localhost/${{ github.event.repository.name }} /etc/os-release | grep VERSION_ID | cut -d"=" -f2 | tr -d '"' | cut -d"." -f 1,2)
         echo "- Alpine version: $ALPINE_VERSION" >> $GITHUB_STEP_SUMMARY
 
-        if [ "$ALPINE_VERSION" = "3.24" ]; then
+        if [ "$ALPINE_VERSION" = "3.25" ]; then
             echo "tags=latest $ALPINE_VERSION" >> "$GITHUB_OUTPUT"
         else
             echo "tags=$ALPINE_VERSION" >> "$GITHUB_OUTPUT"
